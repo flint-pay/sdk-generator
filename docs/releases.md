@@ -19,6 +19,10 @@ Regenerate both targets together. Handle configuration failures using the [SDK-s
 
 An iterator without `maxPages` now raises `PaginationLimitError` (`pagination_limit_exceeded`) after yielding 1,000 pages when another page exists. Use `pages` and `nextPageToken` to identify progress and the remaining continuation. A terminal 1,000th page succeeds. Set an explicit `maxPages` when a quiet, intentional limit is wanted; explicit `maxPages: 1000` also ends quietly.
 
+## Webhook payloads from other API versions
+
+Keep a branch for `known: false` in Node and PHP webhook receivers. A signed, valid JSON payload outside the generated schema is delivered with `reason: "unmatched_envelope"`. Persist it for review or decode it using the endpoint's pinned API version. Signature failures and invalid JSON still raise verification errors.
+
 ## PHP webhook event classes
 
 After regenerating, use `instanceof` and generated getters for known events with named, discriminated variants. For Flint merchant webhooks, `event_source` selects the merchant or installed-merchants class. Call `toArray()` if a handler needs the decoded wire keys. See [PHP webhook verification](using-sdks.md#webhook-verification).

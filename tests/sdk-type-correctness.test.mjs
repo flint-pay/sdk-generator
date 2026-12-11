@@ -530,18 +530,18 @@ test('API and signed webhooks share exact numeric types and decoding; plain inte
   const plain = verify('{"event_type":"plain.updated","data":{"signed":5000}}');
   assert.equal(plain.known, true);
   assert.equal(plain.event.data.signed, 5000);
-  assert.throws(() => verify('{"event_type":"plain.updated","data":{"signed":9007199254740993}}'), {
-    name: 'WebhookVerificationError',
-  });
+  const unsafePlain = verify('{"event_type":"plain.updated","data":{"signed":9007199254740993}}');
+  assert.equal(unsafePlain.known, false);
+  assert.equal(unsafePlain.reason, 'unmatched_envelope');
   for (const raw of [
     '{"signed":1.5,"unsigned":2,"ordinary":1}',
     '{"signed":1,"unsigned":2,"ordinary":9007199254740993}',
   ]) {
     body = raw;
     await assert.rejects(client.api.read(), { name: 'UnexpectedResponseError' });
-    assert.throws(() => verify('{"event_type":"reading.updated","data":' + raw + '}'), {
-      name: 'WebhookVerificationError',
-    });
+    const webhook = verify('{"event_type":"reading.updated","data":' + raw + '}');
+    assert.equal(webhook.known, false);
+    assert.equal(webhook.reason, 'unmatched_envelope');
   }
   const consumer = join(f.output, 'node/consumer.ts');
   writeFileSync(
@@ -576,9 +576,12 @@ foreach(json_decode(file_get_contents($argv[2]),true) as $case){
 if($verify('{"event_type":"plain.updated","data":{"signed":5000}}')['event']->getData()->getSigned()!==5000)throw new Exception('Plain integer changed');
 foreach(['{"signed":1.5,"unsigned":2,"ordinary":1}','{"signed":1,"unsigned":2,"ordinary":9007199254740993}'] as $raw){
  $body=$raw;
- foreach([fn()=>$c->api->read(),fn()=>$verify('{"event_type":"reading.updated","data":'.$raw.'}')] as $index=>$call){try{$call();throw new Exception('Expected protocol error');}catch(Example\Types\SdkError $e){if(substr(strrchr(get_class($e), chr(92)), 1)!==($index===0?'UnexpectedResponseError':'WebhookVerificationError'))throw $e;}}
+ try{$c->api->read();throw new Exception('Expected protocol error');}catch(Example\Types\Errors\UnexpectedResponseError $e){}
+ $webhook=$verify('{"event_type":"reading.updated","data":'.$raw.'}');
+ if($webhook['known'] || $webhook['reason']!=='unmatched_envelope')throw new Exception('Invalid numeric webhook decoded as typed');
 }
-try{$verify('{"event_type":"plain.updated","data":{"signed":9007199254740993}}');throw new Exception('Unsafe plain integer');}catch(Example\Types\SdkError $e){if(substr(strrchr(get_class($e), chr(92)), 1)!=='WebhookVerificationError')throw $e;}
+$webhook=$verify('{"event_type":"plain.updated","data":{"signed":9007199254740993}}');
+if($webhook['known'] || $webhook['reason']!=='unmatched_envelope')throw new Exception('Unsafe plain integer decoded as typed');
 `,
     join(f.output, 'php'),
     join(f.dir, 'cases.json'),

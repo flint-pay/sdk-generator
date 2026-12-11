@@ -4,6 +4,8 @@ Generator changes that affect generated SDKs. Generated SDK versions are indepen
 
 ## Unreleased
 
+- Node and PHP webhook verifiers return authenticated payloads they cannot decode as `known: false` with `reason: "unmatched_envelope"`. This lets receivers verify deliveries from older API pins, including February 2026 balance transactions.
+
 - Accept the `@types/node` 20.19.x declarations used by new Next.js projects. The SDK runtime requires Node.js 22.3 or newer.
 
 - Pass decoded upload headers directly to Node's `fetch` when uploading a file. Inspection still redacts sensitive header values.
