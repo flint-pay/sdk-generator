@@ -361,7 +361,7 @@ echo json_encode($rows,JSON_THROW_ON_ERROR);`;
     assert.deepEqual(row.data.previous_attributes, expected[index]);
     assert.equal(Object.hasOwn(row.data, 'previous_attributes'), index !== 0);
   }
-  // Partial fields still validate supplied scalar types.
+  // A scalar with the wrong type keeps the authenticated delivery untyped.
   const invalid = cases[0].raw.replace(
     '"object":',
     '"previous_attributes":{"money":{"amount":false}},"object":',
@@ -372,13 +372,13 @@ echo json_encode($rows,JSON_THROW_ON_ERROR);`;
       .update(now + '.' + invalid)
       .digest('hex'),
   };
-  await assert.rejects(
-    verifyWebhookAsync(Buffer.from(invalid), invalidHeaders, {
-      secrets: 'synthetic',
-      nowSeconds: now,
-    }),
-    /money/,
-  );
+  const unmatched = await verifyWebhookAsync(Buffer.from(invalid), invalidHeaders, {
+    secrets: 'synthetic',
+    nowSeconds: now,
+  });
+  assert.equal(unmatched.known, false);
+  assert.equal(unmatched.reason, 'unmatched_envelope');
+  assert.equal(unmatched.event.data.previous_attributes.money.amount, false);
 });
 
 test('previous attributes share named and recursive array projections without changing current objects', async (t) => {
@@ -530,10 +530,9 @@ echo json_encode($v['event'],JSON_THROW_ON_ERROR);`;
   const result = await verify({ id: 'cus_fixture', name: 'After' }, previous);
   assert.equal(result.known, true);
   assert.deepEqual(JSON.parse(JSON.stringify(result.event.data.previous_attributes)), previous);
-  await assert.rejects(
-    verify({ id: 'cus_fixture', name: 'After', children: [{}] }, previous),
-    /name|id/,
-  );
+  const unmatched = await verify({ id: 'cus_fixture', name: 'After', children: [{}] }, previous);
+  assert.equal(unmatched.known, false);
+  assert.equal(unmatched.reason, 'unmatched_envelope');
 });
 
 test('previous attributes preserve resource alternatives and conjunctive field rules', async (t) => {

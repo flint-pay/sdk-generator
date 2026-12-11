@@ -1,0 +1,40 @@
+{
+  "api_version": "2026-02-01",
+  "created_at": "2026-07-03T14:30:00Z",
+  "data": {
+    "object": {
+      "amount_money": {
+        "amount": 5000,
+        "currency": "USD"
+      },
+      "available_at": "2026-03-19T00:00:00Z",
+      "balance_transaction_id": "btxn_01KEZF7C00DDB37NDTWTG7DDNW",
+      "created_at": "2026-03-17T14:30:00Z",
+      "currency": "USD",
+      "description": "Payment for order 1001",
+      "fee_money": {
+        "amount": -175,
+        "currency": "USD"
+      },
+      "merchant_id": "mer_01KEZF7C00MPP0T9S0KH5BB4CC",
+      "net_money": {
+        "amount": 4825,
+        "currency": "USD"
+      },
+      "order_id": "ord_01KEZF7C00JBKMARG3P06Z224B",
+      "payout_id": "po_01KEZF7C00RBBMAC0BH4X99WCA",
+      "related_balance_transaction_ids": [],
+      "status": "available",
+      "type": "payment"
+    }
+  },
+  "event_source": "merchant",
+  "event_type": "balance_transaction.created",
+  "merchant_id": "mer_01KEZF7C00MPP0T9S0KH5BB4CC",
+  "mode": "test",
+  "payload_version": 2,
+  "request": null,
+  "sandbox_id": "test_01J00000000000000000000000",
+  "test": false,
+  "webhook_event_id": "whev_01KEZF7C00BW7XQJ98PQ8EHA81"
+}

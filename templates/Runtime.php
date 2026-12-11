@@ -8850,18 +8850,14 @@ class Runtime
                     'path' => 'event',
                 ]);
             } catch (SdkError $cause) {
-                if (SdkError::internalKind($cause) !== 'validation') {
+                if (Codec::validationFailureMessage($cause) === null) {
                     throw $cause;
                 }
-                throw SdkError::create(
-                    'webhook',
-                    'Invalid webhook payload' .
-                        (($reason = Codec::validationFailureMessage($cause)) !== null
-                            ? ': ' . $reason
-                            : ''),
-                    'response',
-                    previous: $cause,
-                );
+                return [
+                    'event' => Codec::plainNumbers($event),
+                    'known' => false,
+                    'reason' => 'unmatched_envelope',
+                ];
             }
             try {
                 $decode($event, $schema, [

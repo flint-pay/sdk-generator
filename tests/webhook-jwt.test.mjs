@@ -78,7 +78,7 @@ before(async () => {
   sdk = await import(pathToFileURL(join(out, 'node/index.js')));
   subpath = await import(pathToFileURL(join(out, 'node/webhooks.js')));
 });
-function php(script, input = {}, phpArgs = []) {
+function php(script, input = {}, phpArgs = [], buildDir = out) {
   const program = join(root, 'run-' + Math.random().toString(36).slice(2) + '.php');
   writeFileSync(
     program,
@@ -86,7 +86,9 @@ function php(script, input = {}, phpArgs = []) {
   );
   const data = program + '.json';
   writeFileSync(data, JSON.stringify(input));
-  const r = spawnSync('php', [...phpArgs, program, join(out, 'php'), data], { encoding: 'utf8' });
+  const r = spawnSync('php', [...phpArgs, program, join(buildDir, 'php'), data], {
+    encoding: 'utf8',
+  });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return JSON.parse(r.stdout);
 }
@@ -178,6 +180,105 @@ function token(overrides = {}, headers = {}) {
   );
 }
 const options = { endpointIds: 'whep_fixture', jwks, baseUrl: claims.iss, nowSeconds: vectors.now };
+
+test('a signed February balance transaction verifies without a September model', async () => {
+  // The merchant example from Flint's 2026-02-01 OpenAPI webhook export
+  // at e88143fb3d89fe7670c560cfc160ae70a69f2fa4, signed with the test key.
+  const february = JSON.parse(
+    readFileSync('tests/fixtures/balance-transaction-created-2026-02-01.json', 'utf8'),
+  );
+  const september = structuredClone(february);
+  september.api_version = '2026-09-07';
+  september.data.object.occurred_at = september.data.object.created_at;
+  delete september.data.object.created_at;
+  september.data.object.fee_money.amount = 175;
+  const eventType = 'balance_transaction.created';
+  const buildDir = build('dated-balance', {
+    ...config,
+    webhook: {
+      ...hmac,
+      jwt,
+      typeField: 'event_type',
+      events: {
+        [eventType]: {
+          type: 'object',
+          properties: {
+            event_type: { const: eventType },
+            data: {
+              type: 'object',
+              properties: {
+                object: {
+                  type: 'object',
+                  properties: { occurred_at: { type: 'string', format: 'date-time' } },
+                  required: ['occurred_at'],
+                },
+              },
+              required: ['object'],
+            },
+          },
+          required: ['event_type', 'data'],
+        },
+      },
+    },
+  });
+  const verifier = await import(pathToFileURL(join(buildDir, 'node/webhooks.js')));
+  const signed = (event) => {
+    const raw = JSON.stringify(event);
+    return {
+      raw,
+      headers: {
+        Authorization:
+          'Bearer ' + token({ body_sha256: createHash('sha256').update(raw).digest('base64url') }),
+      },
+    };
+  };
+  const oldDelivery = signed(february);
+  const newDelivery = signed(september);
+  const oldResult = await verifier.verifyWebhookAsync(
+    Buffer.from(oldDelivery.raw),
+    oldDelivery.headers,
+    options,
+  );
+  assert.equal(oldResult.signingMethod, 'jwt');
+  assert.equal(oldResult.known, false);
+  assert.equal(oldResult.reason, 'unmatched_envelope');
+  assert.equal(oldResult.event.api_version, '2026-02-01');
+  assert.equal(oldResult.event.data.object.created_at, '2026-03-17T14:30:00Z');
+  assert.equal(oldResult.event.data.object.fee_money.amount, -175);
+  assert.equal('occurred_at' in oldResult.event.data.object, false);
+
+  const newResult = await verifier.verifyWebhookAsync(
+    Buffer.from(newDelivery.raw),
+    newDelivery.headers,
+    options,
+  );
+  assert.equal(newResult.known, true);
+  assert.equal(newResult.event.data.object.occurred_at, '2026-03-17T14:30:00Z');
+  await assert.rejects(
+    verifier.verifyWebhookAsync(Buffer.from(newDelivery.raw), oldDelivery.headers, options),
+    { code: 'webhook_body_mismatch' },
+  );
+
+  assert.deepEqual(
+    php(
+      `$old = Webhooks::verifyDelivery($input['oldDelivery']['raw'], $input['oldDelivery']['headers'], $input['options']);
+$new = Webhooks::verifyDelivery($input['newDelivery']['raw'], $input['newDelivery']['headers'], $input['options']);
+echo json_encode([
+  $old['signing_method'], $old['known'], $old['reason'],
+  $old['event']->api_version, $old['event']->data->object->created_at,
+  $old['event']->data->object->fee_money->amount, $new['known'],
+]);`,
+      {
+        oldDelivery,
+        newDelivery,
+        options: { endpoint_ids: claims.aud, jwks, base_url: claims.iss, now_seconds: vectors.now },
+      },
+      [],
+      buildDir,
+    ),
+    ['jwt', false, 'unmatched_envelope', '2026-02-01', '2026-03-17T14:30:00Z', -175, true],
+  );
+});
 
 /**
  * Tokens Flint's Go VerifyFlintWebhookJWT rejects (or accepts) because of JSON shape: duplicate

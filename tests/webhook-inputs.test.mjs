@@ -184,7 +184,11 @@ for (const format of ['hex', 'timestamped-hex', 'standard-webhooks']) {
         ...base,
         body: '{"event_type":"balance.changed"}',
         headers: sign('{"event_type":"balance.changed"}'),
-        expected: failure(null, 'WebhookVerificationError'),
+        expected: {
+          event: { event_type: 'balance.changed' },
+          known: false,
+          reason: 'unmatched_envelope',
+        },
       },
     ];
     for (const body of [

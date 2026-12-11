@@ -592,7 +592,7 @@ Audience-specific event names use the schema variant title: an explicit referenc
 Use indexed access for payload annotations, for example `type SucceededPayload = PaymentIntentSucceededEvent['data']`. A top-level `typeField` supports exhaustive `switch` narrowing with a `never` default. For a dotted path such as `meta.name`, annotate a handler with the named event type or use `Extract<KnownWebhookEvent, { meta: { name: 'payment_intent.succeeded' } }>`.
 
 - Authenticated unknown names return `known: false` with `reason: "unknown_event"`; declared names whose payload matches no envelope use `reason: "unmatched_envelope"`. PHP uses the same `reason` array key. Known deliveries have no `reason`. Keep unrecognized deliveries for review.
-- Malformed declared payloads produce a `protocol` error.
+- A signed payload that the SDK cannot decode against its generated schema is returned as untyped JSON with `known: false` and `reason: "unmatched_envelope"`. This includes payloads from an older API pin. Invalid JSON still produces a `protocol` error.
 - `known` does not make future nested enums or variants statically known.
 
 Secret and header rules:

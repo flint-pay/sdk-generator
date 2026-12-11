@@ -786,39 +786,21 @@ test('incoming webhook schemas inherit conjunction direction and sensitivity ann
         },
       }),
     );
-    const expected = { known: true, event: { event_type: 'ready', public_value: 'visible' } };
-    assert.deepEqual(
-      JSON.parse(
-        JSON.stringify(
-          client.verifyWebhook(
-            Buffer.from(cases[0].raw),
-            cases[0].headers,
-            [secret],
-            Number(timestamp),
-          ),
-        ),
-      ),
-      expected,
+    const expected = [
+      { known: true, event: { event_type: 'ready', public_value: 'visible' } },
+      { known: false, reason: 'unmatched_envelope', event: { event_type: 'ready' } },
+    ];
+    const deliveries = cases.map(({ raw, headers }) =>
+      client.verifyWebhook(Buffer.from(raw), headers, [secret], Number(timestamp)),
     );
-    assert.throws(
-      () =>
-        client.verifyWebhook(
-          Buffer.from(cases[1].raw),
-          cases[1].headers,
-          [secret],
-          Number(timestamp),
-        ),
-      /public_value.*required/,
-    );
+    assert.deepEqual(JSON.parse(JSON.stringify(deliveries)), expected);
     writeFileSync(join(dir, 'cases.json'), JSON.stringify(cases));
     writeFileSync(
       join(dir, 'incoming.php'),
       phpHeader(dir) +
         `
 $cases=json_decode(file_get_contents($argv[1]),true);$c=new Example\\Regressions\\Client(new Example\\Regressions\\ClientOptions(baseUrl:'https://example.invalid'));
-echo json_encode($c->verifyWebhook($cases[0]['raw'],$cases[0]['headers'],['synthetic-signing-secret'],1700000000));
-try{$c->verifyWebhook($cases[1]['raw'],$cases[1]['headers'],['synthetic-signing-secret'],1700000000);throw new Exception('missing required readOnly field');}
-catch(Example\\Regressions\\SdkError $e){if(!str_contains($e->getMessage(),'public_value'))throw $e;}`,
+echo json_encode(array_map(fn($case) => $c->verifyWebhook($case['raw'],$case['headers'],['synthetic-signing-secret'],1700000000), $cases));`,
     );
     assert.deepEqual(
       JSON.parse((await exec('php', [join(dir, 'incoming.php'), join(dir, 'cases.json')])).stdout),
