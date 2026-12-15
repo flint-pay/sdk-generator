@@ -2249,6 +2249,13 @@ function compareDecimal(left: string, right: string): number {
     y = b.digits.padEnd(size, '0');
   return a.sign * (x < y ? -1 : x > y ? 1 : 0);
 }
+
+function trimTrailingZeros(digits: string): string {
+  let end = digits.length;
+  while (end > 0 && digits[end - 1] === '0') end--;
+  return digits.slice(0, end);
+}
+
 // Collision-free JSON value identity: numeric spellings and object key order
 // are immaterial, while arrays and JSON strings retain their own identity.
 function jsonIdentity(value: unknown, depth = 0): string {
@@ -2258,7 +2265,7 @@ function jsonIdentity(value: unknown, depth = 0): string {
     const [coefficient = '', exponent = '0'] = text.toLowerCase().split('e');
     const fraction = coefficient.split('.')[1]?.length ?? 0;
     const digits = coefficient.replace(/[-.]/g, '').replace(/^0+/, '');
-    const trimmed = digits.replace(/0+$/, '');
+    const trimmed = trimTrailingZeros(digits);
     if (!trimmed) return '["number","0"]';
     return JSON.stringify([
       'number',
@@ -2283,7 +2290,7 @@ function decimalMultiple(token: string, divisor: string, path: string): boolean 
     const [coefficient = '', exponent = '0'] = text.toLowerCase().split('e');
     const fraction = coefficient.split('.')[1]?.length ?? 0;
     const digits = coefficient.replace(/[-.]/g, '').replace(/^0+/, '');
-    const trimmed = digits.replace(/0+$/, '');
+    const trimmed = trimTrailingZeros(digits);
     return {
       digits: trimmed,
       power:
